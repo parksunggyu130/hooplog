@@ -20,7 +20,11 @@ function put(kind, o) {
   if (save()) return true;
   S[kind] = old; return false;
 }
-function drop(kind, id) { S[kind] = S[kind].filter(function (x) { return x.id !== id; }); S.del[id] = Date.now(); }
+function drop(kind, id) {
+  var o = S[kind].find(function (x) { return x.id === id; });
+  if (o && o.ev) S.del[o.ev.id] = Date.now(); // 달력에서 다시 들어오지 않게
+  S[kind] = S[kind].filter(function (x) { return x.id !== id; }); S.del[id] = Date.now();
+}
 
 var dbp = null;
 function db() {

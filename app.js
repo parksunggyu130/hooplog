@@ -34,7 +34,44 @@ function readDraft() {
   } catch (e) { return null; }
 }
 
+/* ---- 메신져 달력의 대회 일정 가져오기 (읽기만 한다. 기록은 보내지 않는다) ---- */
+var CAL_URL = 'https://familysns-push.familysns.workers.dev/hoop-events', CALKEY = 'hooplog.calkey', CALAT = 'hooplog.calat', calTry = 0;
+function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+function calKey() { return ls(CALKEY); }
+function calAt() { return +ls(CALAT) || 0; }
+async function calSync(k) { // 바뀐 대회 수. 실패하면 Error('key' 또는 'net')
+  var r, j, ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 15000);
+  calTry = Date.now();
+  try { r = await fetch(CAL_URL, { method: 'POST', headers: { 'X-Hoop-Key': k }, cache: 'no-store', signal: ctl.signal }); j = await r.json(); }
+  catch (e) { throw new Error('net'); } finally { clearTimeout(t); }
+  if (r.status === 403) throw new Error('key');
+  if (!r.ok || !Array.isArray(j.events)) throw new Error('net');
+  var old = JSON.stringify(S), n = C.calMerge(S, j.events);
+  if (n && !save()) { S = C.norm(JSON.parse(old)); throw new Error('save'); }
+  try { localStorage.setItem(CALAT, Date.now()); } catch (e) {}
+  if (cur.cup) cur.cup = S.cups.find(function (c) { return c.id === cur.cup.id; }) || cur.cup;
+  return n;
+}
+function calAuto() { // 앱을 켜거나 다시 볼 때, 10분에 한 번까지
+  if (!calKey() || Date.now() - calTry < 6e5) return;
+  calSync(calKey()).then(function (n) {
+    if (!n) return;
+    toast('달력에서 대회 ' + n + '개를 가져왔어요');
+    if (!F && $('#sheet').hidden && !/^m/.test(cur.p)) redraw();
+  }).catch(function () {}); // 인터넷이 없으면 다음에
+}
+async function calGo(k, b) {
+  var say = { key: '연결 암호가 맞지 않아요.', net: '메신져에 연결하지 못했어요. 인터넷을 확인해 주세요.' };
+  b.disabled = true; $('#cal-e').textContent = '';
+  try {
+    var n = await calSync(k); localStorage.setItem(CALKEY, k);
+    if (cur.p === 'set') redraw();
+    toast(n ? '대회 ' + n + '개를 가져왔어요' : '새로 가져올 대회가 없어요');
+  } catch (e) { b.disabled = false; if ($('#cal-e')) $('#cal-e').textContent = say[e.message] || '저장하지 못했어요.'; }
+}
+
 /* ---- 주소 → 화면 ---- */
+var pickCup = ''; // 경기를 적다가 새로 만든 대회
 var cur = {}, midAt = 0;
 function route() {
   var a = (location.hash || '#/').slice(2).split('/').map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }), p = a[0], o;
@@ -53,9 +90,10 @@ function route() {
       F = Object.assign({}, o, { got: o.awards.filter(known), custom: !!own.length, award: own.join(', ') });
     }
   } else if (p === 'game' && a[1] === 'new') {
-    var d = readDraft();
-    F = d || draftGame(a[2]);
-    if (d) {
+    var d = readDraft(), made = pickCup && S.cups.find(function (c) { return c.id === pickCup; });
+    pickCup = ''; F = d || draftGame(a[2]);
+    if (made) { F.cup = made.id; if (F.date < made.from || F.date > made.to) F.date = defDate(made); }
+    else if (d) {
       if (a[2] && d.cup !== a[2] && S.cups.some(function (c) { return c.id === a[2]; })) { F.cup = a[2]; F.date = defDate(C.cupOf(S, F)); }
       toast('적던 내용을 불러왔어요');
     }
@@ -64,7 +102,7 @@ function route() {
     if (!o) return go('#/', true);
     F = Object.assign({}, o, { us: o.us === null ? '' : String(o.us), them: o.them === null ? '' : String(o.them) });
   } else if (p === 'set') F = { setName: S.name };
-  draw(); scrollTo(0, 0);
+  draw(); scrollTo(0, 0); if (made) saveDraft();
   if (/^m/.test(p) && Date.now() - midAt > 36e5) { midAt = Date.now(); midLoad(); } // 한 시간에 한 번 새 기록 확인
 }
 function draw() {
@@ -105,6 +143,10 @@ var ACT = {
   clear: function () {
     ask('적던 내용을 지울까요?', '지금 화면에 적은 내용만 지워요. 저장한 경기는 그대로예요.', '지우고 새로 쓰기', function () { F = draftGame(F.cup); redraw(); clearDraft(); });
   },
+  addcup: function () { saveDraft(); go('#/cup/new/game'); },
+  calon: function (v, b) { var k = $('#cal-k').value.toLowerCase().replace(/[^a-z0-9]/g, ''); if (k) calGo(k, b); else $('#cal-e').textContent = '연결 암호를 적어 주세요.'; },
+  calnow: function (v, b) { calGo(calKey(), b); },
+  caloff: function () { ask('달력 연결을 끊을까요?', '이미 가져온 대회와 기록은 그대로 남아요.', '끊기', function () { localStorage.removeItem(CALKEY); localStorage.removeItem(CALAT); redraw(); }); },
   savecup: function (v) {
     F.name = F.name.trim();
     if (!F.name) return bad('대회 이름을 적어 주세요.', '#f-name');
@@ -116,6 +158,7 @@ var ACT = {
     ['isNew', 'got', 'custom', 'award'].forEach(function (k) { delete c[k]; });
     if (!put('cups', c)) return;
     toast('대회를 저장했어요');
+    if (v === 'back') { pickCup = c.id; return ACT.back(); }
     if (isNew) go(v === 'game' ? '#/game/new/' + c.id : '#/cup/' + c.id, true); else history.back();
   },
   savegame: function () {
@@ -271,7 +314,8 @@ window.addEventListener('storage', function (e) { if (e.key === KEY) { S = load(
 
 function boot() { // mid.js 까지 읽은 뒤 index.html 에서 부른다
   route();
-  photoClean();
+  photoClean(); calAuto();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) calAuto(); });
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   if (isNative) {
     window.Capacitor.addListener('App', 'backButton', function () {

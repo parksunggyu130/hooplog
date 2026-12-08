@@ -136,7 +136,7 @@ function vCupForm() {
     '<div class="sub">개인상 (받은 상만 골라요)</div>' + chips('award', C.AWARDS.concat(['직접 입력']), F.got.concat(F.custom ? ['직접 입력'] : [])) +
     (F.custom ? inp('상 이름 (여러 개면 쉼표로)', 'award') : '') + '</div></div>' +
     '<div class="save"><p class="err" id="err" role="alert"></p>' +
-    (n ? '<button class="btn" data-act="savecup" data-v="game">저장하고 경기 기록하기</button><button class="btn plain" data-act="savecup">대회 성적만 저장</button>' : '<button class="btn" data-act="savecup">저장</button>') + '</div>';
+    (cur.id2 === 'game' ? '<button class="btn" data-act="savecup" data-v="back">저장하고 경기로 돌아가기</button>' : n ? '<button class="btn" data-act="savecup" data-v="game">저장하고 경기 기록하기</button><button class="btn plain" data-act="savecup">대회 성적만 저장</button>' : '<button class="btn" data-act="savecup">저장</button>') + '</div>';
 }
 function scored() { return { us: F.us === '' ? null : +F.us, them: F.them === '' ? null : +F.them }; }
 function scoreIn(l, k) { return '<label>' + l + '<input class="big" id="f-' + k + '" data-f="' + k + '" inputmode="numeric" maxlength="3" autocomplete="off" value="' + esc(F[k]) + '"></label>'; }
@@ -145,7 +145,7 @@ function vGameForm() {
   var cnt = [['p2', low ? '1점슛' : '2점슛'], ['p3', low ? '2점슛' : '3점슛'], ['ft', '자유투'], ['reb', '리바운드'], ['ast', '어시스트'], ['stl', '스틸']];
   var round = '<label>단계<select id="f-round" data-f="round">' + C.ROUNDS.map(function (x) { return '<option' + (x === F.round ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>';
   return topBar(n ? '경기 기록하기' : '경기 고치기', n ? '<button class="link" data-act="clear" style="padding:0 8px">새로 쓰기</button>' : '<button class="ic" data-act="delgame" aria-label="경기 지우기">' + svg(IC.trash) + '</button>') +
-    '<div class="body form"><div class="card"><label>대회<select id="f-cup" data-f="cup">' +
+    '<div class="body form"><div class="card">' + (n ? '<div class="between"><span class="sub">대회가 목록에 없으면</span><button class="link" data-act="addcup">＋ 대회 추가</button></div>' : '') + '<label>대회<select id="f-cup" data-f="cup">' +
     C.sortCups(S.cups).map(function (x) { return '<option value="' + x.id + '"' + (x.id === F.cup ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') +
     '<option value=""' + (F.cup ? '' : ' selected') + '>대회 없음 (연습·친선 경기)</option></select></label>' +
     '<div class="two">' + inp('날짜', 'date', 'date') + (F.cup ? round : inp('상대 팀', 'opp')) + '</div>' +
@@ -216,8 +216,14 @@ function vReport(y) {
     }).join('') + (free.length ? '<div class="card"><h2>연습 · 친선 경기</h2>' + reportTable(free) + '</div>' : '') +
     (d.cups.length + d.games.length ? '' : '<p class="empty">이 학년에 적은 기록이 없어요.</p>') + '</div>';
 }
+function calCard() {
+  var k = calKey(), at = calAt();
+  return '<div class="card"><h2>메신져 달력에서 대회 불러오기</h2><p>메신져 달력에 <b>일정</b>으로 넣은 대회가 자동으로 들어와요. 제목에 ‘대회’나 ‘농구’가 있어야 하고, 연습·친선 경기는 빼요.</p>' +
+    (k ? '<p class="sub">연결됨 · 마지막 확인: ' + (at ? C.ymd(new Date(at)) + ' ' + new Date(at).toTimeString().slice(0, 5) : '아직 없음') + '</p><button class="btn" data-act="calnow">지금 불러오기</button><button class="btn plain" data-act="caloff">연결 끊기</button>'
+      : '<label>연결 암호<input id="cal-k" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40"></label><button class="btn" data-act="calon">연결하기</button>') + '<p class="err" id="cal-e" role="alert"></p></div>';
+}
 function vSet() {
-  return topBar('설정과 백업') + '<div class="body"><div class="card"><label>아이 이름 (비워 두면 ‘우리 아이’)<input id="f-setName" data-f="setName" maxlength="40" autocomplete="off" value="' + esc(S.name) + '"></label></div>' +
+  return topBar('설정과 백업') + '<div class="body"><div class="card"><label>아이 이름 (비워 두면 ‘우리 아이’)<input id="f-setName" data-f="setName" maxlength="40" autocomplete="off" value="' + esc(S.name) + '"></label></div>' + calCard() +
     '<div class="card"><h2>백업 · 다른 휴대폰으로 옮기기</h2><p>기록과 사진은 <b>이 기기 안에만</b> 있어요. 앱을 지우거나 휴대폰을 바꾸면 사라지니 가끔 백업해 주세요.</p><p class="sub">마지막 백업: ' + (S.backup ? C.ymd(new Date(S.backup)) : '아직 없음') +
     '</p><button class="btn" data-act="backup">백업 파일 만들기</button><button class="btn line" data-act="restore">백업 파일 불러오기</button></div>' +
     '<div class="card"><h2>안드로이드와 아이폰에서 같이 보기</h2><p>두 휴대폰의 기록은 저절로 맞춰지지 않아요.</p><p>1. 기록한 휴대폰에서 ‘백업 파일 만들기’를 눌러 카톡 등으로 보내요.</p><p>2. 다른 휴대폰에서 파일을 저장한 뒤 ‘백업 파일 불러오기’를 눌러요.</p><p>3. ‘합치기’를 고르면 두 휴대폰의 기록이 모두 남아요.</p></div></div>' + nav('');

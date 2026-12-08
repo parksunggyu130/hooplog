@@ -63,6 +63,7 @@
     c.div = str(o.div, 40); c.rank = pick(o.rank, RANKS, '미정');
     c.awards = Array.isArray(o.awards) ? o.awards.map(function (a) { return str(a, 40).trim(); }).filter(Boolean) : [];
     c.good = str(o.good, 2000); c.next = str(o.next, 2000); c.photos = ids(o.photos); c.links = links(o.links);
+    if (o.ev && okId(o.ev.id)) c.ev = { id: o.ev.id, name: str(o.ev.name, 80), from: str(o.ev.from, 10), to: str(o.ev.to, 10) }; // 메신져 달력에서 마지막으로 받은 값
     return c;
   }
   function normGame(o) {
@@ -107,7 +108,28 @@
     return norm({ name: n.name, nameUp: n.nameUp, cups: both('cups'), games: both('games'), heights: both('heights'), del: del, backup: A.backup, mid: B.mid.up > A.mid.up ? B.mid : A.mid });
   }
 
+  // 메신져 달력의 대회 일정 [{id,title,from,to}] 을 대회 목록에 넣기. 바뀐 개수를 돌려준다.
+  // up 은 올리지 않는다: 다른 휴대폰과 합칠 때 직접 적은 성적·개인상이 이기도록.
+  function calMerge(S, evs) {
+    var n = 0, last = sortCups(S.cups)[0];
+    function key(x) { return x.replace(/\s/g, ''); }
+    (Array.isArray(evs) ? evs : []).forEach(function (e) {
+      var id = 'ev' + String(e && e.id).toLowerCase().replace(/[^a-z0-9]/g, ''), name = str(e && e.title, 80).trim();
+      if (!okId(id) || !name || !isDate(e.from) || !isDate(e.to) || e.to < e.from || S.del[id]) return; // 앱에서 지운 대회는 다시 넣지 않는다
+      var ev = { id: id, name: name, from: e.from, to: e.to };
+      var c = S.cups.find(function (x) { return x.ev && x.ev.id === id; });
+      if (!c) {
+        c = S.cups.find(function (x) { return !x.ev && key(x.name) === key(name) && x.from <= e.to && x.to >= e.from; }); // 이미 직접 적은 같은 대회
+        if (c) { c.ev = ev; n++; return; }
+        S.cups.push(normCup({ id: id, at: 1, up: 1, name: name, from: e.from, to: e.to, team: last ? last.team : '', ev: ev })); n++;
+      } else if (c.ev.name !== name || c.ev.from !== e.from || c.ev.to !== e.to) { // 달력에서 고친 것만 반영
+        c.name = name; c.from = e.from; c.to = e.to; c.ev = ev; n++;
+      }
+    });
+    return n;
+  }
+
   var C = { KINDS: KINDS, RANKS: RANKS, ROUNDS: ROUNDS, AWARDS: AWARDS, ymd: ymd, isDate: isDate, dayDiff: dayDiff, season: season, grade: grade, cupOf: cupOf, kindOf: kindOf, is12: is12,
-    points: points, result: result, gameSeason: gameSeason, wl: wl, sortGames: sortGames, sortCups: sortCups, stats: stats, url: url, norm: norm, merge: merge, okId: okId };
+    points: points, result: result, gameSeason: gameSeason, wl: wl, sortGames: sortGames, sortCups: sortCups, stats: stats, url: url, norm: norm, merge: merge, calMerge: calMerge, okId: okId };
   if (typeof module !== 'undefined') module.exports = C; else root.C = C;
 })(this);

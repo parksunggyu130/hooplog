@@ -106,7 +106,7 @@ function route() {
   if (/^m/.test(p) && Date.now() - midAt > 36e5) { midAt = Date.now(); midLoad(); } // 한 시간에 한 번 새 기록 확인
 }
 function draw() {
-  var V = { cups: vCups, cupform: vCupForm, game: vGameForm, growth: vGrowth, set: vSet };
+  var V = { cups: vCups, cupform: vCupForm, game: vGameForm, growth: vGrowth, set: vSet, guide: vGuide };
   $('#app').innerHTML = /^m/.test(cur.p) ? vMid() : cur.p === 'cup' ? vCup(cur.cup) : cur.p === 'report' ? vReport(+cur.id || C.season(today())) : (V[cur.p] || vHome)();
   fillPhotos();
 }

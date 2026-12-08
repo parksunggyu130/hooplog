@@ -84,8 +84,8 @@ function leaders(T, y, f) { return Object.values(ix(y).P).filter(function (p) { 
 
 /* ---- 조각 ---- */
 function mNav(on) {
-  return '<nav class="nav"><div>' + [['#/m', '홈', 'home'], ['#/mgames', '경기', 'cal'], ['#/mplayers', '선수', 'man'], ['#/mteam', '분석', 'bar']].map(function (n) {
-    return '<a href="' + n[0] + '"' + (n[2] === on ? ' class="on" aria-current="page"' : '') + '>' + svg({ home: IC.home, cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', man: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', bar: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' }[n[2]]) + n[1] + '</a>';
+  return '<nav class="nav"><div>' + [['#/m', '홈', 'home'], ['#/mgames', '경기', 'cal'], ['#/mplayers', '선수', 'man'], ['#/mteam', '분석', 'bar'], ['#/mvs', '비교', 'vs']].map(function (n) {
+    return '<a href="' + n[0] + '"' + (n[2] === on ? ' class="on" aria-current="page"' : '') + '>' + svg({ home: IC.home, cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', man: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', bar: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', vs: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>' }[n[2]]) + n[1] + '</a>';
   }).join('') + '</div></nav>';
 }
 function mSeg() { return '<div class="seg"><a href="#/">초등 · 직접 입력</a><a class="on" href="#/m" aria-current="page">중등 · 자동 수집</a></div>'; }
@@ -104,7 +104,7 @@ function teamOptions(y, on, all) {
 function vMid() {
   if (MS !== 'ok') return vMidWait();
   var y = mYear(), p = cur.p;
-  return p === 'mgames' ? vMGames(y) : p === 'mgame' ? vMGame() : p === 'mplayers' ? vMPlayers(y) : p === 'mplayer' ? vMPlayer(y) : p === 'mteam' ? vMTeam(y) : vMHome(y);
+  return p === 'mgames' ? vMGames(y) : p === 'mgame' ? vMGame() : p === 'mplayers' ? vMPlayers(y) : p === 'mplayer' ? vMPlayer(y) : p === 'mteam' ? vMTeam(y) : p === 'mvs' ? vMVs(y) : vMHome(y);
 }
 function vMidWait() {
   var t = MS === 'load' ? '<p class="empty">기록을 여는 중이에요…</p>' : MS === 'lock' ?
@@ -180,7 +180,7 @@ function vMPlayer(y) {
     (weak ? '<div class="card noprint" style="background:#FFF7ED"><h2 style="color:#9A3412">보완하면 좋을 점</h2><p>' + weak[0] + ' 성공률이 ' + pct(weak[1], weak[2]) + '%로 팀 평균 ' + weak[3] + '%보다 낮아요.</p><a class="btn line" href="https://parksunggyu130.github.io/basketball-trainer/" target="_blank" rel="noopener noreferrer">농구 훈련 앱 열기</a></div>' : '') +
     '<div class="card"><h2>경기 기록</h2><div class="wide"><table class="box"><thead><tr><th>경기</th><th>득점</th><th>리바</th><th>어시</th><th>스틸</th><th>3점</th></tr></thead><tbody>' + p.g.slice().reverse().map(function (x) {
       return '<tr><td><a href="#/mgame/' + x.g.id + '">' + +x.g.d.slice(5, 7) + '.' + +x.g.d.slice(8) + ' ' + esc(x.op) + ' ' + (x.win ? '승' : '패') + '</a></td><td><b>' + x.r.pts + '</b></td><td>' + x.r.reb + '</td><td>' + x.r.as + '</td><td>' + x.r.st + '</td><td>' + x.r.m3 + '/' + x.r.a3 + '</td></tr>';
-    }).join('') + '</tbody></table></div></div><button class="btn line noprint" data-act="print">이 선수 기록 PDF로 저장</button>' + mSource() + '</div>' + mNav('man');
+    }).join('') + '</tbody></table></div></div><a class="btn noprint" href="' + vsHash('p', key, me ? '' : S.mid.me) + '">다른 선수와 비교하기</a><button class="btn line noprint" data-act="print">이 선수 기록 PDF로 저장</button>' + mSource() + '</div>' + mNav('man');
 }
 function keyPoints(T, y) {
   var X = ix(y), out = [], s = T.sum, d = T.q.map(function (v) { return v / T.qn; }), L = { a2: 0, a3: 0 };
@@ -215,7 +215,7 @@ function vMTeam(y) {
     '<div class="card"><h2>주요 선수</h2><table class="box"><thead><tr><th>선수</th><th>득점</th><th>리바</th><th>어시</th><th>3점%</th></tr></thead><tbody>' + leaders(T, y, 'pts').slice(0, 8).map(function (p) { return '<tr><td><a href="' + plink(p) + '">#' + esc(p.no) + ' ' + esc(p.name) + '</a></td><td><b>' + av(p.sum.pts, p.n) + '</b></td><td>' + av(p.sum.reb, p.n) + '</td><td>' + av(p.sum.as, p.n) + '</td><td>' + fp(pct(p.sum.m3, p.sum.a3)) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
     (mine && mine !== T.t ? '<div class="card"><h2>' + esc(mine) + '과 맞대결</h2>' + (vs.map(function (g) { return mGameRow(g, mine); }).join('') || '<p class="sub">' + y + '년에는 만난 적이 없어요.</p>') + '</div>' : '') +
     '<div class="card"><label>내 메모 (이 휴대폰에만 저장)<textarea data-m="memo" data-t="' + esc(T.t) + '" rows="3" maxlength="2000">' + esc(S.mid.memo[T.t] || '') + '</textarea></label></div>' +
-    '<button class="btn line" data-act="mallgames" data-v="' + esc(T.t) + '">' + esc(T.t) + ' 경기 모두 보기</button>' + pick + mSource() + '</div>' + mNav('bar');
+    '<a class="btn" href="' + vsHash('t', T.t, mine === T.t ? '' : mine) + '">다른 팀과 비교하기</a><button class="btn line" data-act="mallgames" data-v="' + esc(T.t) + '">' + esc(T.t) + ' 경기 모두 보기</button>' + pick + mSource() + '</div>' + mNav('bar');
 }
 
 /* ---- 누르기 ---- */

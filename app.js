@@ -75,7 +75,7 @@ var pickCup = ''; // 경기를 적다가 새로 만든 대회
 var cur = {}, midAt = 0;
 function route() {
   var a = (location.hash || '#/').slice(2).split('/').map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }), p = a[0], o;
-  closeSheet(); cur = { p: p, id: a[1], id2: a[2] }; F = null;
+  closeSheet(); cur = { p: p, id: a[1], id2: a[2], id3: a[3] }; F = null;
   if (p === 'cup' && a[1] === 'new') {
     var last = C.sortCups(S.cups)[0], t = today();
     cur.p = 'cupform';

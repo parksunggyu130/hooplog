@@ -1,0 +1,43 @@
+# 매일 06:00(한국) 중학교 경기 기록을 모아 잠근 파일(mid.enc)만 다시 올린다
+name: collect
+on:
+  schedule:
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MID_ENC: ${{ github.workspace }}/mid.enc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund --no-save pdfjs-dist@6.5.438
+      - id: open
+        run: node collect/pack.mjs unpack
+        env:
+          MID_KEY: ${{ secrets.MID_KEY }}
+      - run: node collect/collect.mjs
+      - id: pack
+        run: node collect/pack.mjs
+        if: ${{ !cancelled() && steps.open.outcome == 'success' }} # 한 사이트가 막혀도 나머지는 올린다
+        env:
+          MID_KEY: ${{ secrets.MID_KEY }}
+      - if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add mid.enc
+          if ! git diff --cached --quiet; then
+            git commit -m "중학교 기록 업데이트"
+            git push
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" # 자동 푸시는 Pages 를 다시 만들지 않아서 직접 부른다
+          fi

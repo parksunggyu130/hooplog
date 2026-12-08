@@ -56,6 +56,7 @@ async function kba() {
   const out = [], q = encodeURIComponent('엘리트대회'), seen = {};
   for (let page = 1; page <= 10; page++) {
     const h = await get(`${B}/game/dom_schedule.php?sch_game_cat=${q}&sch_game_status=&sch_game_type=&sch_game_year=${year}&page_current=${page}`);
+    if (!h.includes('sch_game_year')) throw new Error('협회 대회 목록을 못 읽음');
     let add = 0;
     for (const tr of h.split(/<tr[^>]*>/).slice(1)) {
       const id = /dom_schedule_view\.php\?idx=(\d+)/.exec(tr), td = tr.split(/<td[^>]*>/).map(text);
@@ -63,7 +64,6 @@ async function kba() {
     }
     if (!add) break;
   }
-  if (!Object.keys(seen).length) throw new Error('협회 대회 목록을 못 읽음');
   for (const [id, name] of Object.entries(seen)) {
     if (/초등|3X3|3x3/.test(name)) continue;
     const h = await get(`${B}/game/dom_schedule_record_list.php?game_idx=${id}&class_sort=${DIV.b}`), cup = { id: 'b' + id, name: name.replace(/^\d{4}\s+/, ''), y: year, src: 'b' }, games = [];

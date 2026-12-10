@@ -1,17 +1,21 @@
 // 자동 수집 기록(중등부 · 초등부): 암호로 잠근 mid.enc 를 받아 풀고, 팀·선수별로 계산해 보여 준다. 만드는 쪽은 collect/
-// 초등부(cup.div === 'e') 기록지에는 슛 시도 수·공격 리바운드·턴오버가 없다 (0으로 들어 있음) → elem() 일 때 그 칸은 보여 주지 않는다
+// 부문은 cup.div (남중부는 비어 있음). 초등 양식(남초·여초·클럽) 기록지에는 슛 시도 수·공격 리바운드·턴오버가 없다 (0으로 들어 있음) → elem() 일 때 그 칸은 보여 주지 않는다
+// '우리 아이로 표시'는 남중부에서만 (성장 화면이 남중부 기록을 이어 붙인다)
 var MID_URL = 'https://parksunggyu130.github.io/hooplog/mid.enc'; // 안드로이드 앱이 새 기록을 받는 곳 (웹앱은 같은 폴더의 mid.enc)
 var MKEY = 'hooplog.midkey'; // 암호로 만든 열쇠. 이 기기에만 둔다
 // 선수 한 줄의 칸 순서 (collect/sheet.mjs 의 FIELDS 와 같아야 함)
 var PF = ['no', 'name', 'start', 'pts', 'sec', 'm2', 'a2', 'm3', 'a3', 'fm', 'fa', 'or', 'dr', 'as', 'st', 'bs', 'to', 'pf'];
 var M = null, MS = 'load', IX = {}; // MS: load(여는 중) lock(암호 필요) none(파일 없음) ok
-var mv = { y: null, cup: '', sort: 'pts', q: '', side: 'a', div: ls('hooplog.mdiv') === 'e' ? 'e' : 'm' };
-function elem() { return mv.div === 'e'; }
-function divOf(c) { return c && c.div === 'e' ? 'e' : 'm'; }
+var DV = [['e', '남초'], ['eg', '여초'], ['m', '남중'], ['mg', '여중'], ['hb', '남고'], ['hg', '여고'], ['cb', '남초 클럽'], ['cg', '여초 클럽']], ELEM = { e: 1, eg: 1, cb: 1, cg: 1 };
+var mv = { y: null, cup: '', sort: 'pts', q: '', side: 'a', div: DV.some(function (x) { return x[0] === ls('hooplog.mdiv'); }) ? ls('hooplog.mdiv') : 'm' };
+function elem() { return !!ELEM[mv.div]; }
+function club() { return mv.div[0] === 'c'; }
+function divOf(c) { return (c && c.div) || 'm'; }
+function hasDiv(d) { return !!M && M.cups.some(function (c) { return divOf(c) === d; }); }
 function setDiv(d) { if (mv.div === d) return; mv.div = d; mv.cup = ''; mv.team = ''; mv.q = ''; try { localStorage.setItem('hooplog.mdiv', d); } catch (e) {} }
-function DL() { return elem() ? '남초부' : '남중부'; }
-function myTeam() { return elem() ? S.mid.eteam : S.mid.team; }
-function setMyTeam(t) { if (elem()) S.mid.eteam = t; else S.mid.team = t; }
+function DL(d) { d = d || mv.div; return DV.filter(function (x) { return x[0] === d; })[0][1] + '부'; }
+function myTeam() { return mv.div === 'm' ? S.mid.team : mv.div === 'e' ? S.mid.eteam : S.mid.dt[mv.div] || ''; }
+function setMyTeam(t) { if (mv.div === 'm') S.mid.team = t; else if (mv.div === 'e') S.mid.eteam = t; else if (t) S.mid.dt[mv.div] = t; else delete S.mid.dt[mv.div]; }
 
 /* ---- 받기 · 풀기 ---- */
 function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
@@ -96,12 +100,15 @@ function mNav(on) {
     return '<a href="' + n[0] + '"' + (n[2] === on ? ' class="on" aria-current="page"' : '') + '>' + svg({ home: IC.home, cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', man: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', bar: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', vs: '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>' }[n[2]]) + n[1] + '</a>';
   }).join('') + '</div></nav>';
 }
-function topSeg(on) { // 위쪽 세 갈래: 우리 아이(직접 입력) · 초등부 · 중등부(자동 수집)
-  return '<div class="seg three">' + [['', '#/', '직접 입력'], ['e', '#/m', '초등부'], ['m', '#/m', '중등부']].map(function (x) {
-    return '<a href="' + x[1] + '"' + (x[0] ? ' data-act="mdiv" data-v="' + x[0] + '"' : '') + (x[0] === on ? ' class="on" aria-current="page"' : '') + '>' + x[2] + '</a>';
+function topSeg(on) { // 위쪽 두 갈래: 우리 아이(직접 입력) · 자동 수집
+  return '<div class="seg">' + [['', '#/', '직접 입력'], ['m', '#/m', '자동 수집']].map(function (x) {
+    return '<a href="' + x[1] + '"' + (x[0] === on ? ' class="on" aria-current="page"' : '') + '>' + x[2] + '</a>';
   }).join('') + '</div>';
 }
-function mSeg() { return topSeg(mv.div); }
+function mSeg() { // 자동 수집 안에서 부문 고르기 (기록이 있는 부문만)
+  var ds = DV.filter(function (x) { return x[0] === mv.div || hasDiv(x[0]); });
+  return topSeg('m') + (M && ds.length > 1 ? '<div class="divs">' + chips('mdiv', ds.map(function (x) { return x[0]; }), mv.div, ds.map(function (x) { return x[1]; })) + '</div>' : '');
+}
 function mYears() { var ys = years(); return ys.length < 2 ? '' : chips('myear', ys.map(String), String(mYear()), ys.map(function (y) { return y + '년'; })); }
 function mGameRow(g, t) { // t: 이 팀의 눈으로 (승/패)
   var flip = t && g.b.t === t, me = flip ? g.b : g.a, op = flip ? g.a : g.b, fin = g.a.s !== null && g.b.s !== null, r = fin ? (me.s > op.s ? '승' : me.s < op.s ? '패' : '무') : '';
@@ -116,12 +123,13 @@ function teamOptions(y, on, all) {
 /* ---- 화면 ---- */
 // 다른 갈래의 경기·학교·선수를 열면 그 갈래로 바꾼다
 function syncDiv() {
-  var p = cur.p, other = elem() ? 'm' : 'e', g;
+  var p = cur.p, g;
+  if (!hasDiv(mv.div)) setDiv(hasDiv('m') ? 'm' : divOf(M.cups[0]));
   if (p === 'mgame' && (g = M.games.find(function (x) { return x.id === cur.id; }))) return setDiv(divOf(mCup(g.cup)));
   var keys = p === 'mteam' ? [cur.id] : p === 'mplayer' ? [cur.id + '/' + cur.id2] : p === 'mvs' ? [cur.id2, cur.id3] : [];
   keys = keys.filter(Boolean); if (!keys.length) return;
   var has = function (d) { return keys.some(function (k) { return Object.keys(M.cups.reduce(function (o, c) { if (divOf(c) === d) o[c.y] = 1; return o; }, {})).some(function (y) { var X = ix(+y, d); return X.T[k] || X.P[k]; }); }); };
-  if (!has(mv.div) && has(other)) setDiv(other);
+  if (!has(mv.div)) { var o = DV.filter(function (x) { return has(x[0]); })[0]; if (o) setDiv(o[0]); }
 }
 function vMid() {
   if (MS !== 'ok') return vMidWait();
@@ -131,14 +139,14 @@ function vMid() {
 }
 function vMidWait() {
   var t = MS === 'load' ? '<p class="empty">기록을 여는 중이에요…</p>' : MS === 'lock' ?
-    '<h2>암호를 넣어 주세요</h2><p>중학생 선수들의 이름이 들어 있어서 암호로 잠가 두었어요. 이 휴대폰에서는 한 번만 넣으면 돼요.</p><label>암호<input id="mpw" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"></label><p class="err" id="err" role="alert"></p><button class="btn" data-act="munlock">열기</button>' :
+    '<h2>암호를 넣어 주세요</h2><p>학생 선수들의 이름이 들어 있어서 암호로 잠가 두었어요. 이 휴대폰에서는 한 번만 넣으면 돼요.</p><label>암호<input id="mpw" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"></label><p class="err" id="err" role="alert"></p><button class="btn" data-act="munlock">열기</button>' :
     '<h2>아직 받은 기록이 없어요</h2><p>인터넷에 연결한 뒤 다시 받아 보세요.</p><button class="btn" data-act="mretry">다시 받기</button>';
-  return '<div class="body"><h1 class="h">' + (elem() ? '초등부 기록' : '중학교 기록') + '</h1>' + mSeg() + '<div class="card">' + t + '</div></div>' + nav('');
+  return '<div class="body"><h1 class="h">자동 수집 기록</h1>' + mSeg() + '<div class="card">' + t + '</div></div>' + nav('');
 }
 function vMHome(y) {
   var X = ix(y), T = X.T[myTeam()], t = today();
-  var head = '<div class="body"><div class="head"><div><div class="sub">' + DL() + ' · ' + y + ' 시즌</div><h1>' + (T ? esc(T.t) + (elem() ? '' : ' 농구부') : elem() ? '초등부 기록' : '중학교 기록') + '</h1></div><a class="round" href="#/set" aria-label="설정과 백업">' + svg(IC.set) + '</a></div>' + mSeg() + mYears();
-  var pick = '<div class="card"><label>관심 학교<select data-m="team">' + teamOptions(y, myTeam(), '학교를 골라 주세요') + '</select></label>' + (T ? '' : '<p class="sub">' + (elem() ? '학교 농구부와 엘리트 클럽 팀의 협회 대회 기록이에요. 궁금한 팀을 고르세요.' : '나중에 진학하고 싶은 학교나 궁금한 학교를 고르세요.') + ' 언제든 바꿀 수 있어요.</p>') + '</div>';
+  var head = '<div class="body"><div class="head"><div><div class="sub">' + DL() + ' · ' + y + ' 시즌</div><h1>' + (T ? esc(T.t) + (elem() ? '' : ' 농구부') : DL() + ' 기록') + '</h1></div><a class="round" href="#/set" aria-label="설정과 백업">' + svg(IC.set) + '</a></div>' + mSeg() + mYears();
+  var pick = '<div class="card"><label>관심 ' + (elem() ? '팀' : '학교') + '<select data-m="team">' + teamOptions(y, myTeam(), elem() ? '팀을 골라 주세요' : '학교를 골라 주세요') + '</select></label>' + (T ? '' : '<p class="sub">' + (club() ? '클럽 팀들의 협회 대회 기록이에요. 궁금한 팀을 고르세요.' : elem() ? '학교 농구부와 엘리트 클럽 팀의 협회 대회 기록이에요. 궁금한 팀을 고르세요.' : '나중에 진학하고 싶은 학교나 궁금한 학교를 고르세요.') + ' 언제든 바꿀 수 있어요.</p>') + '</div>';
   var rank = '<div class="card"><h2>승률 순위 <span class="sub" style="font-weight:400">3경기 이상 ' + X.rank.length + '팀</span></h2><table class="box"><thead><tr><th>팀</th><th>승-패</th><th>득점</th><th>실점</th></tr></thead><tbody>' +
     X.rank.map(function (r) { return '<tr' + (T && r.t === T.t ? ' class="me"' : '') + '><td><a href="#/mteam/' + enc(r.t) + '"><span class="num">' + r.rank + '</span> ' + esc(r.t) + '</a></td><td>' + r.w + '-' + r.l + '</td><td>' + av(r.pf, r.n) + '</td><td>' + av(r.pa, r.n) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   if (!T) return head + pick + rank + mSource() + '</div>' + mNav('home');
@@ -194,7 +202,7 @@ function vMPlayer(y) {
   // 10개 이상 던진 슛 가운데 팀 평균보다 가장 많이 낮은 것
   var weak = elem() ? null : sh.filter(function (x) { return x[2] >= 10 && pct(x[1], x[2]) <= x[3] - 5; }).sort(function (a, b) { return (pct(a[1], a[2]) - a[3]) - (pct(b[1], b[2]) - b[3]); })[0];
   var half = Math.floor(p.n / 2), pts = p.g.map(function (x) { return x.r.pts; }), sumf = function (a) { return a.reduce(function (q, w) { return q + w; }, 0); }, diff = half >= 3 ? sumf(pts.slice(-half)) / half - sumf(pts.slice(0, half)) / half : null;
-  return '<div class="dark flat"><div class="between"><button class="bare noprint" data-act="back" aria-label="뒤로">' + svg(IC.back) + '</button>' + (elem() ? '' : '<button class="bare noprint" data-act="mme" data-v="' + esc(key) + '" aria-pressed="' + me + '">' + (me ? '★ 우리 아이' : '☆ 우리 아이로 표시') + '</button>') + '</div>' +
+  return '<div class="dark flat"><div class="between"><button class="bare noprint" data-act="back" aria-label="뒤로">' + svg(IC.back) + '</button>' + (mv.div !== 'm' ? '' : '<button class="bare noprint" data-act="mme" data-v="' + esc(key) + '" aria-pressed="' + me + '">' + (me ? '★ 우리 아이' : '☆ 우리 아이로 표시') + '</button>') + '</div>' +
     '<div class="between"><div style="display:flex;gap:14px;align-items:center;min-width:0"><span class="num back">' + esc(p.no) + '</span><div><h1>' + esc(p.name) + '</h1><a class="sub" href="#/mteam/' + enc(p.t) + '">' + esc(p.t) + ' · ' + y + ' 시즌 ' + p.n + '경기</a></div></div>' + (r ? '<div style="text-align:right;white-space:nowrap"><div class="sub">' + DL() + ' 득점</div><b style="color:#FDBA74;font-size:18px">' + r + '위</b></div>' : '') + '</div>' +
     '<div class="stats">' + stat(av(s.pts, p.n), '득점') + stat(av(s.reb, p.n), '리바운드') + stat(av(s.as, p.n), '어시스트') + stat(av(s.st, p.n), '스틸') + '</div></div><div class="body">' + mYears() +
     '<div class="card"><div class="between"><h2>경기별 득점</h2><span class="sub">최근 ' + last.length + '경기</span></div><div class="bars">' + last.map(function (x) { return '<a href="#/mgame/' + x.g.id + '" aria-label="' + md(x.g.d) + ' ' + x.r.pts + '점"><span class="num">' + x.r.pts + '</span><i style="background:#C2410C;height:' + Math.round(x.r.pts / hi * 108) + 'px"></i></a>'; }).join('') + '</div>' +
@@ -204,7 +212,7 @@ function vMPlayer(y) {
     (weak ? '<div class="card noprint" style="background:#FFF7ED"><h2 style="color:#9A3412">보완하면 좋을 점</h2><p>' + weak[0] + ' 성공률이 ' + pct(weak[1], weak[2]) + '%로 팀 평균 ' + weak[3] + '%보다 낮아요.</p><a class="btn line" href="https://parksunggyu130.github.io/basketball-trainer/" target="_blank" rel="noopener noreferrer">농구 훈련 앱 열기</a></div>' : '') +
     '<div class="card"><h2>경기 기록</h2><div class="wide"><table class="box"><thead><tr><th>경기</th><th>득점</th><th>리바</th><th>어시</th><th>스틸</th><th>3점</th></tr></thead><tbody>' + p.g.slice().reverse().map(function (x) {
       return '<tr><td><a href="#/mgame/' + x.g.id + '">' + +x.g.d.slice(5, 7) + '.' + +x.g.d.slice(8) + ' ' + esc(x.op) + ' ' + (x.win ? '승' : '패') + '</a></td><td><b>' + x.r.pts + '</b></td><td>' + x.r.reb + '</td><td>' + x.r.as + '</td><td>' + x.r.st + '</td><td>' + (elem() ? x.r.m3 : x.r.m3 + '/' + x.r.a3) + '</td></tr>';
-    }).join('') + '</tbody></table></div></div><a class="btn noprint" href="' + vsHash('p', key, me || elem() ? '' : S.mid.me) + '">다른 선수와 비교하기</a><button class="btn line noprint" data-act="print">이 선수 기록 PDF로 저장</button>' + mSource() + '</div>' + mNav('man');
+    }).join('') + '</tbody></table></div></div><a class="btn noprint" href="' + vsHash('p', key, me || mv.div !== 'm' ? '' : S.mid.me) + '">다른 선수와 비교하기</a><button class="btn line noprint" data-act="print">이 선수 기록 PDF로 저장</button>' + mSource() + '</div>' + mNav('man');
 }
 function keyPoints(T, y) {
   var X = ix(y), out = [], s = T.sum, d = T.q.map(function (v) { return v / T.qn; }), L = { a2: 0, a3: 0 };
@@ -251,7 +259,7 @@ Object.assign(ACT, {
   mmore: function () { mv.more = (mv.more || 60) + 60; redraw(); },
   mallgames: function (v) { mv.team = v; mv.cup = ''; mv.more = 0; go('#/mgames'); },
   mme: function (v) { S.mid.me = S.mid.me === v ? '' : v; if (S.mid.me) S.mid.team = v.split('/')[0]; midSave(); redraw(); },
-  mdiv: function (v) { setDiv(v); if (location.hash === '#/m') { scrollTo(0, 0); redraw(); } }, // 주소가 그대로면 hashchange 가 없으니 직접 그린다
+  mdiv: function (v) { setDiv(v); if (location.hash === '#/m') { scrollTo(0, 0); redraw(); } else location.hash = '#/m'; }, // 주소가 그대로면 hashchange 가 없으니 직접 그린다
   mretry: function () { MS = 'load'; redraw(); midLoad(); },
   munlock: async function (v, b) {
     var pw = $('#mpw').value; if (!pw.trim()) return bad('암호를 적어 주세요.', '#mpw');

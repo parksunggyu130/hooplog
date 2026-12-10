@@ -23,7 +23,8 @@ h1,h2,p{margin:0}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:var(--line);font-size:14px}
 .seg a{height:44px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#374151}
 .seg a.on{background:#fff;color:var(--ink);font-weight:700}
-.seg.three{grid-template-columns:1.1fr 1fr 1fr}
+.divs{margin-top:10px}
+.divs .chip{padding:0 12px}
 .dark{background:#111827;color:#fff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .dark.flat{border-radius:0;padding:6px 16px 16px;gap:10px}
 .dark .sub{color:#D1D5DB}

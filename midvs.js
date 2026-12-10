@@ -4,7 +4,7 @@ var vsv = { kind: 't', per: 'g' }; // per: g(한 경기 평균) m(30분 기준)
 function vsHash(k, a, b) { return '#/mvs/' + k + '/' + enc(a || '') + '/' + enc(b || ''); }
 function vsNow(y) { // 지금 고른 두 쪽. 주소에 없으면 관심 학교·우리 아이부터
   var k = cur.id === 't' || cur.id === 'p' ? cur.id : vsv.kind, X = ix(y), has = k === 't' ? X.T : X.P;
-  var a = cur.id ? cur.id2 : k === 't' ? myTeam() : elem() ? '' : S.mid.me, b = cur.id ? cur.id3 : '';
+  var a = cur.id ? cur.id2 : k === 't' ? myTeam() : mv.div !== 'm' ? '' : S.mid.me, b = cur.id ? cur.id3 : '';
   return { k: k, a: has[a] ? a : '', b: has[b] ? b : '' };
 }
 /* 한 줄: {l:이름, a, b:숫자(없으면 null), f:글자로 바꾸기, low:적을수록 좋음, flat:우열 없음, sa, sb:아래 작은 글씨}. 우열은 화면에 보이는 값으로 정한다 */
@@ -103,7 +103,7 @@ function vsPlayer(y, s) {
 function vMVs(y) {
   var s = vsNow(y); vsv.kind = s.k;
   return '<div class="body"><h1 class="h">비교</h1>' + mYears() + '<div class="seg">' + [['t', '팀 비교'], ['p', '선수 비교']].map(function (k) {
-    return '<a href="' + vsHash(k[0], k[0] === 't' ? myTeam() : elem() ? '' : S.mid.me, '') + '"' + (k[0] === s.k ? ' class="on" aria-current="page"' : '') + '>' + k[1] + '</a>';
+    return '<a href="' + vsHash(k[0], k[0] === 't' ? myTeam() : mv.div !== 'm' ? '' : S.mid.me, '') + '"' + (k[0] === s.k ? ' class="on" aria-current="page"' : '') + '>' + k[1] + '</a>';
   }).join('') + '</div>' + (s.k === 't' ? vsTeam(y, s) : vsPlayer(y, s)) + mSource() + '</div>' + mNav('vs');
 }
 ACT.vsper = function (v) { vsv.per = v; redraw(); };

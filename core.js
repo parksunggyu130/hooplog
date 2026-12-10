@@ -80,10 +80,11 @@
     if (!o || !okId(o.id) || !isDate(o.date) || !(o.cm >= 50 && o.cm <= 250)) return null;
     var h = base(o); h.date = o.date; h.cm = Math.round(o.cm * 10) / 10; return h;
   }
-  // 자동 수집 쪽에서 고른 것: 관심 학교(중등 team, 초등 eteam), 우리 아이(중등 학교/이름), 팀별 메모
+  // 자동 수집 쪽에서 고른 것: 관심 학교(남중 team, 남초 eteam, 다른 부문은 dt[부문]), 우리 아이(남중 학교/이름), 팀별 메모
   function normMid(o) {
     o = o && typeof o === 'object' ? o : {};
-    var m = { team: str(o.team, 40), eteam: str(o.eteam, 40), me: str(o.me, 80), memo: {}, up: ts(o.up) };
+    var m = { team: str(o.team, 40), eteam: str(o.eteam, 40), dt: {}, me: str(o.me, 80), memo: {}, up: ts(o.up) }, dt = o.dt && typeof o.dt === 'object' ? o.dt : {};
+    ['eg', 'mg', 'hb', 'hg', 'cb', 'cg'].forEach(function (d) { if (str(dt[d], 40)) m.dt[d] = str(dt[d], 40); });
     Object.keys(o.memo && typeof o.memo === 'object' ? o.memo : {}).forEach(function (k) { if (str(o.memo[k], 2000)) m.memo[k.slice(0, 40)] = str(o.memo[k], 2000); });
     return m;
   }

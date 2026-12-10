@@ -4,7 +4,7 @@ var vsv = { kind: 't', per: 'g' }; // per: g(한 경기 평균) m(30분 기준)
 function vsHash(k, a, b) { return '#/mvs/' + k + '/' + enc(a || '') + '/' + enc(b || ''); }
 function vsNow(y) { // 지금 고른 두 쪽. 주소에 없으면 관심 학교·우리 아이부터
   var k = cur.id === 't' || cur.id === 'p' ? cur.id : vsv.kind, X = ix(y), has = k === 't' ? X.T : X.P;
-  var a = cur.id ? cur.id2 : k === 't' ? S.mid.team : S.mid.me, b = cur.id ? cur.id3 : '';
+  var a = cur.id ? cur.id2 : k === 't' ? myTeam() : elem() ? '' : S.mid.me, b = cur.id ? cur.id3 : '';
   return { k: k, a: has[a] ? a : '', b: has[b] ? b : '' };
 }
 /* 한 줄: {l:이름, a, b:숫자(없으면 null), f:글자로 바꾸기, low:적을수록 좋음, flat:우열 없음, sa, sb:아래 작은 글씨}. 우열은 화면에 보이는 값으로 정한다 */
@@ -40,10 +40,10 @@ function recGames(T) { return fins(T).filter(function (g) { return ((g.a.t === T
 function teamRows(A, B) {
   var na = recGames(A), nb = recGames(B);
   function r(l, f, low) { return { l: l, a: per(A.sum[f], na), b: per(B.sum[f], nb), f: f1, low: low }; }
+  var shots = elem() ? [r('2점슛 성공', 'm2'), r('3점슛 성공', 'm3'), r('자유투 성공', 'fm')] : [shotRow('2점 성공률', A.sum, B.sum, 'm2', 'a2'), shotRow('3점 성공률', A.sum, B.sum, 'm3', 'a3'), shotRow('자유투 성공률', A.sum, B.sum, 'fm', 'fa')];
   return [{ l: '승률', a: A.n ? A.w / A.n * 100 : null, b: B.n ? B.w / B.n * 100 : null, f: fpc, sa: A.w + '승 ' + A.l + '패', sb: B.w + '승 ' + B.l + '패' },
     { l: '평균 득점', a: per(A.pf, A.n), b: per(B.pf, B.n), f: f1 }, { l: '평균 실점', a: per(A.pa, A.n), b: per(B.pa, B.n), f: f1, low: true },
-    r('리바운드', 'reb'), r('공격 리바운드', 'or'), r('어시스트', 'as'), r('스틸', 'st'), r('블록', 'bs'), r('턴오버', 'to', true),
-    shotRow('2점 성공률', A.sum, B.sum, 'm2', 'a2'), shotRow('3점 성공률', A.sum, B.sum, 'm3', 'a3'), shotRow('자유투 성공률', A.sum, B.sum, 'fm', 'fa')];
+    r('리바운드', 'reb')].concat(elem() ? [] : [r('공격 리바운드', 'or')], [r('어시스트', 'as'), r('스틸', 'st'), r('블록', 'bs')], elem() ? [] : [r('턴오버', 'to', true)], shots);
 }
 function vsTeam(y, s) {
   var X = ix(y), A = X.T[s.a], B = X.T[s.b];
@@ -73,9 +73,9 @@ function playerRows(A, B) {
   var m = vsv.per === 'm';
   function v(p, f) { return m ? (p.sum.sec ? p.sum[f] / p.sum.sec * 1800 : null) : per(p.sum[f], p.n); }
   function r(l, f, low) { return { l: l, a: v(A, f), b: v(B, f), f: f1, low: low }; }
-  return [r('득점', 'pts'), r('리바운드', 'reb'), r('어시스트', 'as'), r('스틸', 'st'), r('블록', 'bs'), r('턴오버', 'to', true), r('파울', 'pf', true),
-    shotRow('2점 성공률', A.sum, B.sum, 'm2', 'a2'), shotRow('3점 성공률', A.sum, B.sum, 'm3', 'a3'), shotRow('자유투 성공률', A.sum, B.sum, 'fm', 'fa'),
-    { l: '평균 출전 시간', a: per(A.sum.sec, A.n), b: per(B.sum.sec, B.n), f: ftime, flat: true }];
+  var shots = elem() ? [r('2점슛 성공', 'm2'), r('3점슛 성공', 'm3'), r('자유투 성공', 'fm')] : [shotRow('2점 성공률', A.sum, B.sum, 'm2', 'a2'), shotRow('3점 성공률', A.sum, B.sum, 'm3', 'a3'), shotRow('자유투 성공률', A.sum, B.sum, 'fm', 'fa')];
+  return [r('득점', 'pts'), r('리바운드', 'reb'), r('어시스트', 'as'), r('스틸', 'st'), r('블록', 'bs')].concat(elem() ? [] : [r('턴오버', 'to', true)], [r('파울', 'pf', true)], shots, [
+    { l: '평균 출전 시간', a: per(A.sum.sec, A.n), b: per(B.sum.sec, B.n), f: ftime, flat: true }]);
 }
 function vsPlayer(y, s) {
   var X = ix(y), A = X.P[s.a], B = X.P[s.b];
@@ -92,7 +92,7 @@ function vsPlayer(y, s) {
   function head(p) { return '<a href="' + plink(p) + '"><b>' + esc(p.name) + ' #' + esc(p.no) + '</b><span class="sub">' + esc(p.t) + ' · ' + p.n + '경기</span></a>'; }
   function line(r) { return '<b>' + r.pts + '점</b><br><span class="sub">리바 ' + r.reb + ' · 어시 ' + r.as + '</span>'; }
   return top + '<div class="dark"><div class="vsh">' + head(A) + '<span class="num">VS</span>' + head(B) + '</div></div>' + chips('vsper', ['g', 'm'], vsv.per, ['한 경기 평균', '30분 기준']) +
-    '<div class="card"><h2>항목별 비교</h2>' + (vsv.per === 'm' ? '<p class="sub">두 선수가 똑같이 30분씩 뛰었다고 치고 계산한 값이에요. 슛 성공률과 출전 시간은 그대로예요.</p>' : '') + vsScore(rows, an, bn) + vsRows(rows) + '</div>' +
+    '<div class="card"><h2>항목별 비교</h2>' + (vsv.per === 'm' ? '<p class="sub">두 선수가 똑같이 30분씩 뛰었다고 치고 계산한 값이에요. ' + (elem() ? '출전 시간은 그대로예요.' : '슛 성공률과 출전 시간은 그대로예요.') + '</p>' : '') + vsScore(rows, an, bn) + vsRows(rows) + '</div>' +
     (A.t === B.t ? '' : '<div class="card"><h2>맞대결</h2>' + (met.map(function (x) {
       var z = B.g.find(function (q) { return q.g === x.g; });
       return '<a class="vsm" href="#/mgame/' + x.g.id + '"><span>' + line(x.r) + '</span><span class="sub">' + md(x.g.d) + '<br>' + esc(x.g.r) + '</span><span>' + line(z.r) + '</span></a>';
@@ -103,7 +103,7 @@ function vsPlayer(y, s) {
 function vMVs(y) {
   var s = vsNow(y); vsv.kind = s.k;
   return '<div class="body"><h1 class="h">비교</h1>' + mYears() + '<div class="seg">' + [['t', '팀 비교'], ['p', '선수 비교']].map(function (k) {
-    return '<a href="' + vsHash(k[0], k[0] === 't' ? S.mid.team : S.mid.me, '') + '"' + (k[0] === s.k ? ' class="on" aria-current="page"' : '') + '>' + k[1] + '</a>';
+    return '<a href="' + vsHash(k[0], k[0] === 't' ? myTeam() : elem() ? '' : S.mid.me, '') + '"' + (k[0] === s.k ? ' class="on" aria-current="page"' : '') + '>' + k[1] + '</a>';
   }).join('') + '</div>' + (s.k === 't' ? vsTeam(y, s) : vsPlayer(y, s)) + mSource() + '</div>' + mNav('vs');
 }
 ACT.vsper = function (v) { vsv.per = v; redraw(); };

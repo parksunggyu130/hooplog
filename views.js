@@ -84,7 +84,7 @@ function vHome() {
   var free = d.games.filter(function (g) { return !g.cup; });
   var old = S.games.length + S.cups.length >= 3 && Date.now() - S.backup > 30 * 864e5;
   return '<div class="body"><div class="head"><div><div class="sub">' + C.grade(y) + ' · ' + y + '학년도</div><h1>' + kid() + ' 농구 기록</h1></div><a class="round" href="#/set" aria-label="설정과 백업">' + svg(IC.set) + '</a></div>' +
-    '<div class="seg"><a class="on" href="#/" aria-current="page">초등 · 직접 입력</a><a href="#/m">중등 · 자동 수집</a></div>' + seasonChips() +
+    topSeg('') + seasonChips() +
     '<div class="dark"><div class="between" style="font-size:13px"><b>' + (y === C.season(t) ? '올해' : C.grade(y)) + ' 성적</b><span class="sub">대회 ' + d.cups.length + '개 · ' + d.games.length + '경기</span></div>' +
     '<div class="stats">' + stat(C.wl(d.games).text, '전체') + stat(C.stats(S, ofKind(d.games, k)).pts, k + ' 평균 득점') + stat(bestRank(d.cups), '최고 성적') + '</div></div>' +
     '<a class="btn" href="#/game/new">＋ 경기 기록하기</a>' +
@@ -182,7 +182,7 @@ function vGrowth() {
   function step(yy, txt) {
     var q = inSeason(yy), on = yy === now, mid = yy >= 2028;
     return '<div class="step' + (on ? ' on' : '') + '" style="color:' + (on ? '#C2410C' : mid ? '#1D4ED8' : '#4B5563') + '"><i></i><span class="mid"><b>' + yy + '학년도 · ' + C.grade(yy) + '</b><br><span class="sub">' +
-      (q.games.length || q.cups.length ? '대회 ' + q.cups.length + '개, ' + q.games.length + '경기' : mid && M && S.mid.me && ix(yy).P[S.mid.me] ? ix(yy).P[S.mid.me].n + '경기 자동 수집' : txt) + '</span></span><b style="font-size:13px">' + (on ? '기록 중' : yy < now ? '지난 기록' : mid ? '자동 수집' : '직접 입력') + '</b></div>';
+      (q.games.length || q.cups.length ? '대회 ' + q.cups.length + '개, ' + q.games.length + '경기' : mid && M && S.mid.me && ix(yy, 'm').P[S.mid.me] ? ix(yy, 'm').P[S.mid.me].n + '경기 자동 수집' : txt) + '</span></span><b style="font-size:13px">' + (on ? '기록 중' : yy < now ? '지난 기록' : mid ? '자동 수집' : '직접 입력') + '</b></div>';
   }
   return '<div class="body"><div><div class="sub">초등학교부터 중학교까지</div><h1 class="h">성장 기록</h1></div>' + seasonChips() +
     '<div class="card"><div class="between"><h2>경기별 득점</h2><span class="sub">' + C.grade(y) + ' ' + k + ' · ' + gs.length + '경기</span></div>' + (ks.length > 1 ? chips('gkind', ks, k) : '') +

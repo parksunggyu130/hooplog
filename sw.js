@@ -1,6 +1,6 @@
 // 체육관에서 인터넷 없이도 열리도록 앱 파일을 캐시. www 파일을 고치면 CACHE 번호를 올린다.
 // github.io 주소를 다른 앱과 같이 쓰므로 'hooplog-' 로 시작하는 캐시만 지운다.
-var CACHE = 'hooplog-v4';
+var CACHE = 'hooplog-v5';
 var CORE = ['./', './index.html', './app.css', './core.js', './store.js', './views.js', './app.js', './mid.js', './midvs.js', './guide.js', './manifest.json', './fonts/num.woff2',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 

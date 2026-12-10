@@ -18,14 +18,14 @@ var GUIDE = [
     return '<div class="card">' + gRow('ball', 'k', '연맹 · 협회 사이트', '중학교 경기 기록지가 올라와요') + gArrow('매일 아침 6시쯤') + gRow('cloud', 'o', 'GitHub', '기록을 모으고 암호로 잠가 보관해요') + gArrow('중등 화면을 볼 때') + gRow('phone', 'b', '휴대폰 앱', '암호를 풀어서 보여 줘요') + '</div>' +
       '<div class="card">' + gRow('cal', 'g', '메신져 달력', '내가 넣은 대회 일정') + gArrow('앱을 열 때') + gRow('phone', 'b', '휴대폰 앱', '대회 이름과 날짜만 가져와요') + '</div><p class="gnote">집에 있는 PC가 꺼져 있어도 매일 새 기록을 모아요.</p>';
   }],
-  ['두 가지 기록', '초등은 내가 적고, 중등은 저절로 들어와요', function () {
+  ['두 가지 기록', '우리 아이는 내가 적고, 초등부·중등부는 저절로 들어와요', function () {
     return '<div class="card"><h2 style="color:var(--acc)">초등 · 직접 입력</h2>' + gFacts([['넣는 사람', '경기가 끝난 뒤 내가'], ['있는 곳', '이 휴대폰 안에만'], ['휴대폰을 바꾸면', '백업 파일로 옮겨요']]) + '</div>' +
-      '<div class="card"><h2 style="color:#1D4ED8">중등 · 자동 수집</h2>' + gFacts([['넣는 사람', 'GitHub가 매일 자동으로'], ['있는 곳', 'GitHub에 암호로 잠가서'], ['휴대폰을 바꾸면', '암호만 다시 넣어요']]) + '</div><p class="gnote">초등 기록은 휴대폰에만 있으니 가끔 백업해 주세요.</p><a class="btn line" href="#/set">백업하러 가기</a>';
+      '<div class="card"><h2 style="color:#1D4ED8">초등부 · 중등부 (자동 수집)</h2>' + gFacts([['어떤 기록', '협회·연맹 대회의 학교 농구부와 엘리트 팀 기록'], ['넣는 사람', 'GitHub가 매일 자동으로'], ['있는 곳', 'GitHub에 암호로 잠가서'], ['휴대폰을 바꾸면', '암호만 다시 넣어요']]) + '</div><p class="gnote">초등 기록은 휴대폰에만 있으니 가끔 백업해 주세요.</p><a class="btn line" href="#/set">백업하러 가기</a>';
   }],
   ['매일 모으기', 'GitHub의 로봇이 아침마다 일해요', function () {
-    var y = M && mYear(), gs = M && ix(y).games;
-    return '<div class="card">' + gSteps([['찾기', '연맹과 협회에서 새 경기를 찾아요'], ['읽기', '기록지 PDF에서 선수 기록을 읽어요'], ['검산', '선수 합계가 팀 합계와 맞는지 봐요'], ['잠그기', '전체 기록을 암호로 잠가요'], ['올리기', '바뀐 기록이 있을 때만 올려요']]) + '</div>' +
-      (M ? '<div class="dark"><b>' + y + '년에 모은 기록</b><div class="stats">' + stat(M.cups.filter(function (c) { return c.y === y; }).length, '대회') + stat(Object.keys(ix(y).T).length, '학교') + stat(gs.length, '경기') + '</div></div>' : '') +
+    var y = M && Math.max.apply(null, M.cups.map(function (c) { return c.y; })), cnt = function (d) { return M ? ix(y, d).games.length : 0; };
+    return '<div class="card">' + gSteps([['찾기', '연맹과 협회에서 초등부·중등부 새 경기를 찾아요'], ['읽기', '기록지 PDF에서 선수 기록을 읽어요'], ['검산', '선수 합계가 팀 합계와 맞는지 봐요'], ['잠그기', '전체 기록을 암호로 잠가요'], ['올리기', '바뀐 기록이 있을 때만 올려요']]) + '</div>' +
+      (M ? '<div class="dark"><b>' + y + '년에 모은 기록</b><div class="stats">' + stat(M.cups.filter(function (c) { return c.y === y; }).length, '대회') + stat(cnt('e'), '초등부 경기') + stat(cnt('m'), '중등부 경기') + '</div></div>' : '') +
       '<div class="card"><h2>GitHub가 하는 일</h2>' + gRow('box', 'o', '보관함', '앱과 잠근 기록을 넣어 두어요') + gRow('globe', 'b', '홈페이지', '아이폰용 앱 주소를 만들고 새 기록을 내줘요') + gRow('robot', 'g', '로봇', '매일 기록을 모아요') + '</div>';
   }],
   ['새 버전 받기', '새 기록은 저절로, 새 기능만 조금 달라요', function () {

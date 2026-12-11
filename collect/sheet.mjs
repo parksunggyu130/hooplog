@@ -1,5 +1,6 @@
 // '한경기 종합기록' PDF → 팀별 쿼터 점수와 선수 기록. 글자 좌표를 머리글 칸에 맞춰 읽는다.
 // 중등 양식(31칸)과 초등 양식(26칸: 2P·3P·FT 는 성공 수만, 리바운드는 합계만, 턴오버 없음)을 읽는다.
+// PDF 대신 사진(PNG·JPG)으로 올라온 기록지도 읽는다 (ocr.mjs).
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const COLS = ['q1', 'q2', 'q3', 'q4', 'ex', 'pts', 'min', 'm2', 'a2', '%', 'm3', 'a3', '%', '%', 'fm', 'fa', '%', 'or', 'dr', 'reb', 'as', 'st', 'gd', 'bs', 'to', 'pf', 'w', 'wo', 't', 'u', 'd'];
@@ -27,9 +28,15 @@ async function words(buf) {
   return out;
 }
 const num = (s) => (/^\d+$/.test(s || '') ? +s : 0);
+export const isImage = (buf) => (buf[0] === 0x89 && buf.subarray(1, 4).toString() === 'PNG') || (buf[0] === 0xff && buf[1] === 0xd8);
 
+// 사진 기록지는 칸마다 글자를 읽어(ocr.mjs) 같은 낱말 목록으로 만든다. tesseract.js 는 사진이 있을 때만 불러온다
 export async function parseSheet(buf) {
-  const W = await words(buf), teams = [], warn = [];
+  const ocr = isImage(buf) ? await import('./ocr.mjs') : null;
+  return parseSheetWords(ocr ? await ocr.imageWords(buf) : await words(buf));
+}
+export function parseSheetWords(W) {
+  const teams = [], warn = [];
   let elem = false;
   for (const total of W.filter((w) => w.s === 'TOTAL').sort((a, b) => a.y - b.y)) {
     // 이 표의 머리글: TOTAL 위에서 가장 가까운 1Q 줄

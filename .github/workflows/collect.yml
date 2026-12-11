@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund --no-save pdfjs-dist@6.5.438
+      - run: npm install --no-audit --no-fund --no-save pdfjs-dist@6.5.438 tesseract.js@6.0.1 sharp@0.34 # tesseract·sharp 는 사진 기록지용
       - id: open
         run: node collect/pack.mjs unpack
         env:

@@ -4,13 +4,16 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { parseSheet } from './sheet.mjs';
+import { parseSheet, isImage } from './sheet.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), FILE = path.join(root, 'data/mid.json'), PDF = path.join(root, 'data/pdf');
-// d: 앱의 부문 기호, k: 연맹 tmchk, b: 협회 class_sort, all: 협회의 모든 대회(아니면 엘리트대회만), school: 초등 대회는 뺀다
+// d: 앱의 부문 기호, k: 연맹 tmchk, L: 협회 부문 이름, all: 협회의 모든 대회(아니면 엘리트대회만), school: 초등 대회는 뺀다
+// 협회 class_sort 번호는 대회마다 뜻이 달라서(HARMONY 리그는 13·14 가 남초·여초 클럽부, 유소년 대회는 U10·U11) 대회 페이지의 부문 이름으로 고른다.
+// 유소년 대회의 나이별 부문(U8~U12)은 남녀를 나누지 않아 남초 클럽에 넣고('여자U11부'처럼 여자라고 적힌 것은 여초 클럽), 같은 클럽의 다른 나이 팀과 섞이지 않게 팀 이름 뒤에 나이를 붙인다
+const AGES = ['U8', 'U9', 'U10', 'U11', 'U12'];
 const DIVS = [
-  { d: 'm', k: 'C', b: '03', school: 1 }, { d: 'mg', k: 'D', b: '04', school: 1 }, { d: 'hb', k: 'A', b: '05', school: 1 }, { d: 'hg', k: 'B', b: '06', school: 1 },
-  { d: 'e', b: '01' }, { d: 'eg', b: '02' }, { d: 'cb', b: '13', all: 1 }, { d: 'cg', b: '14', all: 1 },
+  { d: 'm', k: 'C', L: ['남중부'], school: 1 }, { d: 'mg', k: 'D', L: ['여중부'], school: 1 }, { d: 'hb', k: 'A', L: ['남고부'], school: 1 }, { d: 'hg', k: 'B', L: ['여고부'], school: 1 },
+  { d: 'e', L: ['남초부'] }, { d: 'eg', L: ['여초부'] }, { d: 'cb', L: ['남초클럽부', '통합남자초등부', ...AGES], all: 1 }, { d: 'cg', L: ['여초클럽부', '통합여자초등부', ...AGES.map((a) => '여자' + a + '부')], all: 1 },
 ];
 const K = 'http://www.kssbf.or.kr', B = 'https://www.koreabasketball.or.kr';
 const now = new Date(Date.now() + 9 * 36e5).toISOString(), year = +(process.argv[2] || now.slice(0, 4));
@@ -75,46 +78,68 @@ async function kbaCups(cat) {
   }
   return seen;
 }
+// 대회 페이지의 부문 고르기 칸: 경기가 있는 부문만 보인다 → { 번호: 이름 }
+const CLS = {}, KNOWN = new Set(DIVS.flatMap((v) => v.L));
+function kbaClasses(id) {
+  return (CLS[id] ??= get(`${B}/game/dom_schedule_record_list.php?game_idx=${id}&class_sort=01`).then((h) => {
+    const o = {};
+    for (const m of h.matchAll(/<option value="(\d\d)"([^>]*)>([^<]*)</g)) if (!/display:\s*none/.test(m[2])) o[m[1]] = m[3].replace(/\s/g, '');
+    const odd = Object.values(o).filter((l) => !KNOWN.has(l) && !/^U(7|1[3-9])$|중|고|대|일반|\d0대/.test(l));
+    if (odd.length) log.push(`협회 대회 ${id} 모르는 부문: ${odd.join(', ')}`);
+    return o;
+  }));
+}
 async function kba(div) {
   const out = [], seen = await kbaList(div.all ? '' : '엘리트대회'), pre = div.d === 'm' ? 'b' : div.d;
   for (const [id, name] of Object.entries(seen)) {
     if (/3X3|3x3/.test(name) || (div.school && /초등/.test(name))) continue;
-    const h = await get(`${B}/game/dom_schedule_record_list.php?game_idx=${id}&class_sort=${div.b}`), cup = { id: pre + id, name: name.replace(/^\d{4}\s+/, ''), y: year, src: 'b' }, games = [];
+    const cls = Object.entries(await kbaClasses(id)).filter(([, l]) => div.L.includes(l));
+    if (!cls.length) continue;
+    const cup = { id: pre + id, name: name.replace(/^\d{4}\s+/, ''), y: year, src: 'b' }, games = [];
     if (div.d !== 'm') cup.div = div.d;
-    const add = (r, d, t, s, ix) => {
-      if (!t[0]?.trim() || !t[1]?.trim()) return; // 아직 상대가 안 정해진 칸
-      const g = { id: pre + (ix ? ix[1] : id + d[1] + (d[2] || '') + short(t[0])), cup: cup.id, d: d[1], h: d[2] || '', r, a: { t: short(t[0]), s: s[0] ? +s[0] : null }, b: { t: short(t[1]), s: s[1] ? +s[1] : null }, vod: '', idx: ix ? ix[1] : '' };
-      if (!games.some((o) => o.id === g.id)) games.push(g);
-    };
-    for (const part of h.split(/<h4 class="tit_item">/).slice(1)) {
-      const r = text(part.slice(0, part.indexOf('</h4>')));
-      for (const tr of part.split(/<tr[^>]*>/).slice(1)) {
-        const d = /(\d{4}-\d\d-\d\d)[^<]*?(\d\d:\d\d)?\s*<\/th>/.exec(tr), a = /txt_team1">([^<]*)/.exec(tr), b = /txt_team2">([^<]*)/.exec(tr), s = [...tr.matchAll(/txt_score[^>]*>\s*(\d*)/g)].map((m) => m[1]), ix = /data-idx="(\d+)"/.exec(tr);
-        if (d && a && b) add(r, d, [a[1], b[1]], s, ix);
+    for (const [code, label] of cls) {
+      const h = await get(`${B}/game/dom_schedule_record_list.php?game_idx=${id}&class_sort=${code}`), age = /U\d+(부)?$/.test(label) ? ' ' + label.replace(/^여자|부$/g, '') : '';
+      const add = (r, d, t, s, ix) => {
+        if (!t[0]?.trim() || !t[1]?.trim()) return; // 아직 상대가 안 정해진 칸
+        const ta = short(t[0]) + age, tb = short(t[1]) + age;
+        const g = { id: pre + (ix ? ix[1] : id + d[1] + (d[2] || '') + ta), cup: cup.id, d: d[1], h: d[2] || '', r: age ? label + ' ' + r : r, a: { t: ta, s: s[0] ? +s[0] : null }, b: { t: tb, s: s[1] ? +s[1] : null }, vod: '', idx: ix ? ix[1] : '' };
+        if (!games.some((o) => o.id === g.id)) games.push(g);
+      };
+      for (const part of h.split(/<h4 class="tit_item">/).slice(1)) {
+        const r = text(part.slice(0, part.indexOf('</h4>')));
+        for (const tr of part.split(/<tr[^>]*>/).slice(1)) {
+          const d = /(\d{4}-\d\d-\d\d)[^<]*?(\d\d:\d\d)?\s*<\/th>/.exec(tr), a = /txt_team1">([^<]*)/.exec(tr), b = /txt_team2">([^<]*)/.exec(tr), s = [...tr.matchAll(/txt_score[^>]*>\s*(\d*)/g)].map((m) => m[1]), ix = /data-idx="(\d+)"/.exec(tr);
+          if (d && a && b) add(r, d, [a[1], b[1]], s, ix);
+        }
+        // 8강부터는 표가 아니라 대진표 상자로 나온다
+        const box = /class="result_body"/.test(part) && part, d = box && /(\d{4}-\d\d-\d\d)[^<]*?(\d\d:\d\d)?\s*<\/div>/.exec(box);
+        if (d) add(r, d, [...box.matchAll(/class="team">([^<]*)/g)].map((m) => m[1]), [...box.matchAll(/class="score">\s*(\d*)/g)].map((m) => m[1]), /data-idx="(\d+)"/.exec(box));
       }
-      // 8강부터는 표가 아니라 대진표 상자로 나온다
-      const box = /class="result_body"/.test(part) && part, d = box && /(\d{4}-\d\d-\d\d)[^<]*?(\d\d:\d\d)?\s*<\/div>/.exec(box);
-      if (d) add(r, d, [...box.matchAll(/class="team">([^<]*)/g)].map((m) => m[1]), [...box.matchAll(/class="score">\s*(\d*)/g)].map((m) => m[1]), /data-idx="(\d+)"/.exec(box));
     }
     if (games.length) { out.push({ cup, games }); console.log(cup.name, games.length); }
   }
   return out;
 }
+// PDF(attach4)가 없으면 사진 기록지(attach1~3 의 png·jpg)를 쓴다. 클럽 대회는 사진만 올리기도 한다
 async function kbaPdf(g) {
   const j = JSON.parse(await get(`${B}/game/dom_file_list.php?idx=${g.idx}`));
-  if (!(j.pdf_count > 0)) return '';
-  return `${B}/function/download.php?path=game&attach_path=${encodeURIComponent(j.attach4_path)}&server_file=${encodeURIComponent(j.attach4_file_server_nm)}&filename=x.pdf`;
+  const url = (n, f) => `${B}/function/download.php?path=game&attach_path=${encodeURIComponent(j[`attach${n}_path`] || '')}&server_file=${encodeURIComponent(j[`attach${n}_file_server_nm`])}&filename=${f}`;
+  if (j.pdf_count > 0) return url(4, 'x.pdf');
+  const n = [1, 2, 3].find((n) => /\.(png|jpe?g)$/i.test(j[`attach${n}_file_nm`] || '') && j[`attach${n}_file_server_nm`]);
+  if (n && j.image_count > 1) log.push(`${g.id} 사진 기록지 ${j.image_count}장 중 첫 장만 읽음`);
+  return n ? url(n, 'x.png') : '';
 }
 
 /* ---- 기록지 붙이기 ---- */
 async function sheet(g) {
-  const f = path.join(PDF, g.id + '.pdf');
-  let buf = fs.existsSync(f) ? fs.readFileSync(f) : null;
+  const f = ['.pdf', '.png'].map((e) => path.join(PDF, g.id + e)).find((f) => fs.existsSync(f));
+  let buf = f ? fs.readFileSync(f) : null;
   if (!buf) {
     const u = g.idx ? await kbaPdf(g) : g.pdf; if (!u) return;
     buf = await get(u, true);
-    if (buf.subarray(0, 4).toString() !== '%PDF') { log.push(`${g.id} PDF 아님`); return; }
-    fs.mkdirSync(PDF, { recursive: true }); fs.writeFileSync(f, buf);
+    const pdf = buf.subarray(0, 4).toString() === '%PDF';
+    if (!pdf && !isImage(buf)) { log.push(`${g.id} 기록지가 PDF·사진이 아님`); return; }
+    fs.mkdirSync(PDF, { recursive: true }); fs.writeFileSync(path.join(PDF, g.id + (pdf ? '.pdf' : '.png')), buf);
   }
   let r; try { r = await parseSheet(buf); } catch (e) { log.push(`${g.id} ${g.d} ${g.a.t}:${g.b.t} 못 읽음 — ${e.message}`); return; }
   let [x, y] = r.teams; const sx = short(x.t), sy = short(y.t);
@@ -162,6 +187,11 @@ const SRC = DIVS.flatMap((v) => (v.k ? [['연맹 ' + v.d, () => kssbf(v)]] : [])
 let fail = 0;
 for (const [label, src] of SRC) {
   let list; try { list = await src(); } catch (e) { fail++; log.push(label + ' 실패: ' + e.message); continue; } // 한쪽이 막혀도 다른 쪽과 예전 기록은 남는다
+  // 협회 목록을 다 읽었는데 이번에 안 나온 이 부문의 올해 대회는 지운다 (예전에 부문 번호로 잘못 넣은 것 등)
+  if (label.startsWith('협회 ')) {
+    const d = label.slice(3), keep = new Set(list.map((x) => x.cup.id)), gone = db.cups.filter((c) => c.src === 'b' && c.y === year && (c.div || 'm') === d && !keep.has(c.id));
+    if (gone.length) { log.push(`${d} 대회 뺌: ${gone.map((c) => c.name).join(', ')}`); db.cups = db.cups.filter((c) => !gone.includes(c)); db.games = db.games.filter((g) => !gone.some((c) => c.id === g.cup)); }
+  }
   for (const { cup, games } of list) {
     for (const g of games) {
       const old = db.games.find((o) => o.id === g.id);
@@ -183,3 +213,4 @@ fs.writeFileSync(path.join(root, 'data/log.txt'), log.join('\n'));
 const done = db.games.filter((g) => g.a.s !== null);
 console.log(`대회 ${db.cups.length}개, 경기 ${db.games.length}개 (끝난 경기 ${done.length}, 선수 기록 ${done.filter((g) => g.a.p).length}), 확인할 것 ${log.length}건 → data/log.txt`);
 if (fail) process.exitCode = 1;
+await (await import('./ocr.mjs')).closeOcr(); // 사진을 읽었으면 tesseract 를 끈다

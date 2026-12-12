@@ -39,6 +39,9 @@ var CAL_URL = 'https://familysns-push.familysns.workers.dev/hoop-events', CALKEY
 function ls(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
 function calKey() { return ls(CALKEY); }
 function calAt() { return +ls(CALAT) || 0; }
+// 달력 연결은 우리 가족 기기만 보인다(다른 학부모는 대회를 직접 적는다). 연결한 적 있거나, 설정 맨 아래를 5번 누른 기기
+var FAM = 'hooplog.fam', famTap = 0;
+function family() { return !!(calKey() || ls(FAM)); }
 async function calSync(k) { // 바뀐 대회 수. 실패하면 Error('key' 또는 'net')
   var r, j, ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 15000);
   calTry = Date.now();
@@ -64,7 +67,7 @@ async function calGo(k, b) {
   var say = { key: '연결 암호가 맞지 않아요.', net: '메신져에 연결하지 못했어요. 인터넷을 확인해 주세요.' };
   b.disabled = true; $('#cal-e').textContent = '';
   try {
-    var n = await calSync(k); localStorage.setItem(CALKEY, k);
+    var n = await calSync(k); localStorage.setItem(CALKEY, k); localStorage.setItem(FAM, '1');
     if (cur.p === 'set') redraw();
     toast(n ? '대회 ' + n + '개를 가져왔어요' : '새로 가져올 대회가 없어요');
   } catch (e) { b.disabled = false; if ($('#cal-e')) $('#cal-e').textContent = say[e.message] || '저장하지 못했어요.'; }
@@ -145,6 +148,11 @@ var ACT = {
   },
   addcup: function () { saveDraft(); go('#/cup/new/game'); },
   calon: function (v, b) { var k = $('#cal-k').value.toLowerCase().replace(/[^a-z0-9]/g, ''); if (k) calGo(k, b); else $('#cal-e').textContent = '연결 암호를 적어 주세요.'; },
+  fam: function () {
+    if (++famTap < 5) return; famTap = 0;
+    try { if (ls(FAM) && !calKey()) { localStorage.removeItem(FAM); toast('달력 연결을 숨겼어요'); } else { localStorage.setItem(FAM, '1'); toast('달력 연결을 켰어요'); } } catch (e) {}
+    redraw();
+  },
   calnow: function (v, b) { calGo(calKey(), b); },
   caloff: function () { ask('달력 연결을 끊을까요?', '이미 가져온 대회와 기록은 그대로 남아요.', '끊기', function () { localStorage.removeItem(CALKEY); localStorage.removeItem(CALAT); redraw(); }); },
   savecup: function (v) {

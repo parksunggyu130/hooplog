@@ -218,6 +218,7 @@ function vReport(y) {
 }
 function calCard() {
   var k = calKey(), at = calAt();
+  if (!family()) return '';
   return '<div class="card"><h2>메신져 달력에서 대회 불러오기</h2><p>메신져 달력에 <b>일정</b>으로 넣은 대회가 자동으로 들어와요. 제목에 ‘대회’나 ‘농구’가 있어야 하고, 연습·친선 경기는 빼요.</p>' +
     (k ? '<p class="sub">연결됨 · 마지막 확인: ' + (at ? C.ymd(new Date(at)) + ' ' + new Date(at).toTimeString().slice(0, 5) : '아직 없음') + '</p><button class="btn" data-act="calnow">지금 불러오기</button><button class="btn plain" data-act="caloff">연결 끊기</button>'
       : '<label>연결 암호<input id="cal-k" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40"></label><button class="btn" data-act="calon">연결하기</button>') + '<p class="err" id="cal-e" role="alert"></p></div>';
@@ -226,5 +227,5 @@ function vSet() {
   return topBar('설정과 백업') + '<div class="body"><a class="card row" style="flex-direction:row" href="#/guide"><span class="mid"><b>앱 설명서</b><span class="sub">앱이 어떻게 움직이는지 그림으로 봐요</span></span>' + CHEV + '</a><div class="card"><label>아이 이름 (비워 두면 ‘우리 아이’)<input id="f-setName" data-f="setName" maxlength="40" autocomplete="off" value="' + esc(S.name) + '"></label></div>' + calCard() +
     '<div class="card"><h2>백업 · 다른 휴대폰으로 옮기기</h2><p>기록과 사진은 <b>이 기기 안에만</b> 있어요. 앱을 지우거나 휴대폰을 바꾸면 사라지니 가끔 백업해 주세요.</p><p class="sub">마지막 백업: ' + (S.backup ? C.ymd(new Date(S.backup)) : '아직 없음') +
     '</p><button class="btn" data-act="backup">백업 파일 만들기</button><button class="btn line" data-act="restore">백업 파일 불러오기</button></div>' +
-    '<div class="card"><h2>안드로이드와 아이폰에서 같이 보기</h2><p>두 휴대폰의 기록은 저절로 맞춰지지 않아요.</p><p>1. 기록한 휴대폰에서 ‘백업 파일 만들기’를 눌러 카톡 등으로 보내요.</p><p>2. 다른 휴대폰에서 파일을 저장한 뒤 ‘백업 파일 불러오기’를 눌러요.</p><p>3. ‘합치기’를 고르면 두 휴대폰의 기록이 모두 남아요.</p></div></div>' + nav('');
+    '<div class="card"><h2>안드로이드와 아이폰에서 같이 보기</h2><p>두 휴대폰의 기록은 저절로 맞춰지지 않아요.</p><p>1. 기록한 휴대폰에서 ‘백업 파일 만들기’를 눌러 카톡 등으로 보내요.</p><p>2. 다른 휴대폰에서 파일을 저장한 뒤 ‘백업 파일 불러오기’를 눌러요.</p><p>3. ‘합치기’를 고르면 두 휴대폰의 기록이 모두 남아요.</p></div><p class="sub" data-act="fam" style="text-align:center;padding:16px 0">농구 기록</p></div>' + nav('');
 }

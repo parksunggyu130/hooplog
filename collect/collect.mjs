@@ -16,7 +16,11 @@ const DIVS = [
   { d: 'e', L: ['남초부'] }, { d: 'eg', L: ['여초부'] }, { d: 'cb', L: ['남초클럽부', '통합남자초등부', ...AGES], all: 1 }, { d: 'cg', L: ['여초클럽부', '통합여자초등부', ...AGES.map((a) => '여자' + a + '부')], all: 1 },
 ];
 const K = 'http://www.kssbf.or.kr', B = 'https://www.koreabasketball.or.kr';
-const now = new Date(Date.now() + 9 * 36e5).toISOString(), year = +(process.argv[2] || now.slice(0, 4));
+// 학년도는 3월 1일에 시작한다: 2027년 1~2월 경기는 2026년도. cup.y 는 이 학년도다
+// 사이트 목록은 달력 연도로 나뉘어서, 1~2월에는 지난해 목록도 다시 읽는다 (12월 대회의 늦게 올라온 기록지)
+const now = new Date(Date.now() + 9 * 36e5).toISOString(), season = (d) => (+d.slice(5, 7) >= 3 ? +d.slice(0, 4) : +d.slice(0, 4) - 1);
+const YEARS = process.argv[2] ? [+process.argv[2]] : +now.slice(5, 7) <= 2 ? [+now.slice(0, 4) - 1, +now.slice(0, 4)] : [+now.slice(0, 4)];
+let year; // 지금 읽는 사이트 목록의 달력 연도
 const db = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : { v: 1, cups: [], games: [] };
 const log = [], text = (h) => h.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 // 같은 학교를 한 이름으로: 연맹 '용산중학교', 협회 '용산중', 소년체전 '서울 용산중'
@@ -63,7 +67,7 @@ async function kssbf(div) {
 
 /* ---- 대한민국농구협회 ---- */
 const LISTS = {};
-function kbaList(cat) { return (LISTS[cat] ??= kbaCups(cat)); }
+function kbaList(cat) { return (LISTS[year + cat] ??= kbaCups(cat)); }
 async function kbaCups(cat) {
   const q = encodeURIComponent(cat), seen = {};
   for (let page = 1; page <= 10; page++) {
@@ -84,7 +88,8 @@ function kbaClasses(id) {
   return (CLS[id] ??= get(`${B}/game/dom_schedule_record_list.php?game_idx=${id}&class_sort=01`).then((h) => {
     const o = {};
     for (const m of h.matchAll(/<option value="(\d\d)"([^>]*)>([^<]*)</g)) if (!/display:\s*none/.test(m[2])) o[m[1]] = m[3].replace(/\s/g, '');
-    const odd = Object.values(o).filter((l) => !KNOWN.has(l) && !/^U(7|1[3-9])$|중|고|대|일반|\d0대/.test(l));
+    // 모으지 않기로 한 부문(성인 D리그, 3x3, 여자 U13 이상)은 로그에 남기지 않는다
+    const odd = Object.values(o).filter((l) => !KNOWN.has(l) && !/^(여자)?U(7|1[3-9])부?$|중|고|대|일반|\d0대|^D\d|3x3|오픈/i.test(l));
     if (odd.length) log.push(`협회 대회 ${id} 모르는 부문: ${odd.join(', ')}`);
     return o;
   }));
@@ -156,9 +161,9 @@ async function sheet(g) {
 
 // 이름이 다른 두 팀의 선수가 많이 겹치면 같은 학교일 수 있다 → ALIAS 에 넣을지 확인
 const divOf = (g) => db.cups.find((c) => c.id === g.cup)?.div || 'm';
-function sameTeams() {
+function sameTeams(y) {
   const R = {};
-  for (const g of db.games) if (g.d.startsWith(year) && divOf(g) === 'm') for (const s of [g.a, g.b]) for (const p of s.p || []) (R[s.t] ??= new Set()).add(p[1]);
+  for (const g of db.games) if (season(g.d) === y && divOf(g) === 'm') for (const s of [g.a, g.b]) for (const p of s.p || []) (R[s.t] ??= new Set()).add(p[1]);
   const T = Object.keys(R);
   T.forEach((a, i) => T.slice(i + 1).forEach((b) => { const n = [...R[a]].filter((x) => R[b].has(x)).length; if (n >= 5) log.push(`같은 학교? ${a} / ${b} (선수 ${n}명 같음)`); }));
 }
@@ -166,8 +171,8 @@ function sameTeams() {
 // → 끝의 '초'·'클럽'을 떼고 한쪽이 다른 쪽 끝과 같으며 선수가 4명 넘게 겹치면 합친다
 //   짧은 이름이 '초·중·고·클럽'으로 끝나면 짧은 이름으로 ('전주 전주고'→'전주고'), 아니면 긴 이름으로 ('인천송림'→'인천송림초'), 같으면 경기가 많은 이름으로
 //   두 팀 이상이 같은 짧은 이름으로 모이면 ('서울중앙초'·'대구중앙초'→'중앙초') 합치지 않는다
-function mergeNames(d) {
-  const gs = db.games.filter((g) => divOf(g) === d && g.d.startsWith(year)), R = {}, N = {};
+function mergeNames(d, y) {
+  const gs = db.games.filter((g) => divOf(g) === d && season(g.d) === y), R = {}, N = {};
   for (const g of gs) for (const s of [g.a, g.b]) { N[s.t] = (N[s.t] || 0) + 1; for (const p of s.p || []) (R[s.t] ??= new Set()).add(p[1]); }
   const key = (t) => t.replace(/클럽$/, '').replace(/(초|중|고)$/, '').replace(/대(?=스포츠$)/, ''), to = {};
   const suf = (t) => /(초|중|고|클럽)$/.test(t), pairs = [], into = {};
@@ -185,11 +190,12 @@ function mergeNames(d) {
 }
 const SRC = DIVS.flatMap((v) => (v.k ? [['연맹 ' + v.d, () => kssbf(v)]] : []).concat([['협회 ' + v.d, () => kba(v)]]));
 let fail = 0;
-for (const [label, src] of SRC) {
-  let list; try { list = await src(); } catch (e) { fail++; log.push(label + ' 실패: ' + e.message); continue; } // 한쪽이 막혀도 다른 쪽과 예전 기록은 남는다
-  // 협회 목록을 다 읽었는데 이번에 안 나온 이 부문의 올해 대회는 지운다 (예전에 부문 번호로 잘못 넣은 것 등)
+const firstDay = (id) => db.games.reduce((m, g) => (g.cup === id && (!m || g.d < m) ? g.d : m), '');
+for (year of YEARS) for (const [label, src] of SRC) {
+  let list; try { list = await src(); } catch (e) { fail++; log.push(year + ' ' + label + ' 실패: ' + e.message); continue; } // 한쪽이 막혀도 다른 쪽과 예전 기록은 남는다
+  // 협회의 이 해 목록을 다 읽었는데 이번에 안 나온 이 부문 대회는 지운다 (예전에 부문 번호로 잘못 넣은 것 등)
   if (label.startsWith('협회 ')) {
-    const d = label.slice(3), keep = new Set(list.map((x) => x.cup.id)), gone = db.cups.filter((c) => c.src === 'b' && c.y === year && (c.div || 'm') === d && !keep.has(c.id));
+    const d = label.slice(3), keep = new Set(list.map((x) => x.cup.id)), gone = db.cups.filter((c) => c.src === 'b' && firstDay(c.id).startsWith(year) && (c.div || 'm') === d && !keep.has(c.id));
     if (gone.length) { log.push(`${d} 대회 뺌: ${gone.map((c) => c.name).join(', ')}`); db.cups = db.cups.filter((c) => !gone.includes(c)); db.games = db.games.filter((g) => !gone.some((c) => c.id === g.cup)); }
   }
   for (const { cup, games } of list) {
@@ -204,10 +210,11 @@ for (const [label, src] of SRC) {
     db.games = db.games.filter((o) => o.cup !== cup.id).concat(games);
   }
 }
-DIVS.forEach((v) => v.d !== 'm' && mergeNames(v.d));
-sameTeams();
-if (fail < SRC.length) db.at = now.slice(0, 10);
 db.games.sort((a, b) => (a.d + a.h < b.d + b.h ? -1 : 1));
+// 대회의 학년도는 첫 경기 날짜로 (예전에 달력 연도로 넣은 것도 여기서 바뀐다)
+for (const c of db.cups) { const d = firstDay(c.id); if (d) c.y = season(d); }
+for (const y of new Set(YEARS.flatMap((v) => [v - 1, v]))) { DIVS.forEach((v) => v.d !== 'm' && mergeNames(v.d, y)); sameTeams(y); }
+if (fail < SRC.length * YEARS.length) db.at = now.slice(0, 10);
 fs.mkdirSync(path.dirname(FILE), { recursive: true }); fs.writeFileSync(FILE, JSON.stringify(db));
 fs.writeFileSync(path.join(root, 'data/log.txt'), log.join('\n'));
 const done = db.games.filter((g) => g.a.s !== null);

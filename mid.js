@@ -109,7 +109,7 @@ function mSeg() { // 자동 수집 안에서 부문 고르기 (기록이 있는 
   var ds = DV.filter(function (x) { return x[0] === mv.div || hasDiv(x[0]); });
   return topSeg('m') + (M && ds.length > 1 ? '<div class="divs">' + chips('mdiv', ds.map(function (x) { return x[0]; }), mv.div, ds.map(function (x) { return x[1]; })) + '</div>' : '');
 }
-function mYears() { var ys = years(); return ys.length < 2 ? '' : chips('myear', ys.map(String), String(mYear()), ys.map(function (y) { return y + '년'; })); }
+function mYears() { var ys = years(); return ys.length < 2 ? '' : chips('myear', ys.map(String), String(mYear()), ys.map(function (y) { return y + '년도'; })); }
 function mGameRow(g, t) { // t: 이 팀의 눈으로 (승/패)
   var flip = t && g.b.t === t, me = flip ? g.b : g.a, op = flip ? g.a : g.b, fin = g.a.s !== null && g.b.s !== null, r = fin ? (me.s > op.s ? '승' : me.s < op.s ? '패' : '무') : '';
   return '<a class="row" style="gap:10px" href="#/mgame/' + g.id + '">' + (t ? '<span class="' + wlClass(r) + '">' + (r || '-') + '</span>' : '') +
